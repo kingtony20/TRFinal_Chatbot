@@ -6,6 +6,11 @@ function App() {
   const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // --- Estados del chatbot ---
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [messages, setMessages] = useState([]);
+
   useEffect(() => {
     api
       .get("/productos")
@@ -19,6 +24,34 @@ function App() {
         setLoading(false);
       });
   }, []);
+
+  // --- Enviar mensaje al backend local ---
+  const sendMessage = async () => {
+    if (!chatInput.trim()) return;
+
+    // agrega tu mensaje
+    setMessages((prev) => [...prev, { me: true, text: chatInput }]);
+
+    try {
+      const res = await fetch("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: chatInput }),
+      });
+
+      const data = await res.json();
+
+      // respuesta del bot
+      setMessages((prev) => [...prev, { me: false, text: data.reply }]);
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        { me: false, text: "Error al conectar con el chatbot." },
+      ]);
+    }
+
+    setChatInput("");
+  };
 
   if (loading) {
     return (
@@ -38,12 +71,11 @@ function App() {
         </p>
       </header>
 
-      {/* Contenedor centrado + padding lateral bonito */}
+      {/* Productos */}
       <main className="container">
         <div className="productos-grid">
           {productos.map((p) => (
             <div key={p.id} className="producto-card">
-              {/* ... todo lo de adentro queda igual ... */}
               <div className="imagen-container">
                 <img
                   src={
@@ -72,7 +104,40 @@ function App() {
         </div>
       </main>
 
-      {/* ... loading y empty state quedan igual ... */}
+      {/* --- BURBUJA DEL CHAT --- */}
+      <div className="chat-bubble" onClick={() => setIsChatOpen(!isChatOpen)}>
+        💬
+      </div>
+
+      {/* --- VENTANA DE CHAT --- */}
+      {isChatOpen && (
+        <div className="chat-window">
+          <div className="chat-header">
+            Asistente INOOV
+            <button className="close-chat" onClick={() => setIsChatOpen(false)}>
+              ✖
+            </button>
+          </div>
+
+          <div className="chat-body">
+            {messages.map((m, i) => (
+              <div key={i} className={`chat-message ${m.me ? "me" : "bot"}`}>
+                {m.text}
+              </div>
+            ))}
+          </div>
+
+          <div className="chat-input-area">
+            <input
+              type="text"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Escribe tu mensaje..."
+            />
+            <button onClick={sendMessage}>Enviar</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
